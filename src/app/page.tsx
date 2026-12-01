@@ -19,6 +19,7 @@ import {
   UserCircle2,
   FolderArchive,
   Share2,
+  Sparkles,
 } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import { detectLocalDevice } from "@/utils/format";
@@ -39,10 +40,12 @@ import { DropZone } from "@/components/transfer/DropZone";
 import { TransferQueue } from "@/components/transfer/TransferQueue";
 import { QuickTextSync } from "@/components/transfer/QuickTextSync";
 import { PairingModal } from "@/components/pairing/PairingModal";
+import { WelcomeLanding } from "@/components/landing/WelcomeLanding";
 
 export default function DroplyP2PPage() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [showLanding, setShowLanding] = useState(true);
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [isPairingOpen, setIsPairingOpen] = useState(false);
 
@@ -57,6 +60,15 @@ export default function DroplyP2PPage() {
 
   const autoJoinedCodeRef = useRef<string | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Lewati landing screen otomatis jika dibuka lewat QR (?code=) atau Share Target (?shared=1)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("code") || params.get("shared") === "1") {
+      setShowLanding(false);
+    }
+  }, []);
 
   // Muat profil perangkat kustom dari localStorage
   useEffect(() => {
@@ -263,6 +275,23 @@ export default function DroplyP2PPage() {
     }
   }
 
+  // Tampilkan Halaman Awal (Cinematic Intro + About Droply) sebelum masuk workspace
+  if (showLanding) {
+    return (
+      <AnimatePresence mode="wait">
+        <WelcomeLanding
+          key="welcome-landing"
+          onEnterWorkspace={() => setShowLanding(false)}
+          onQuickCreateCode={() => {
+            setShowLanding(false);
+            setIsPairingOpen(true);
+            if (!room) void startHosting();
+          }}
+        />
+      </AnimatePresence>
+    );
+  }
+
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#080912] flex items-center justify-center">
@@ -299,7 +328,12 @@ export default function DroplyP2PPage() {
   const isConnected = connectionState === "connected";
 
   return (
-    <div className="min-h-screen bg-[#080912] text-[#F8FAFC]">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      className="min-h-screen bg-[#080912] text-[#F8FAFC]"
+    >
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -319,6 +353,18 @@ export default function DroplyP2PPage() {
         />
 
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6">
+          {/* Bar Navigasi Cepat untuk Kembali ke Halaman Awal / Info Web */}
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              onClick={() => setShowLanding(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] font-medium text-[#9295AA] hover:text-white transition cursor-pointer"
+            >
+              <Sparkles className="h-3 w-3 text-[#A78BFA]" />
+              <span>Halaman Awal & Info Web</span>
+            </button>
+          </div>
+
           {/* Banner jika ada file/teks masuk dari menu Share HP */}
           {(pendingSharedFiles.length > 0 || pendingSharedText) && !isConnected && (
             <div className="glass-panel rounded-2xl p-4 border border-[#8B5CF6]/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -592,6 +638,6 @@ export default function DroplyP2PPage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }
