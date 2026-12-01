@@ -1,10 +1,10 @@
-import { ControlMessage, FileMetadata } from "@/types/transfer";
+import { ControlMessage, FileMetaPayload } from "@/types/transfer";
 
-export const CHUNK_SIZE = 64 * 1024; // 64 KB aman untuk semua browser (Chrome, Safari iOS, Firefox)
-const MAX_BUFFERED_AMOUNT = 1024 * 1024; // 1 MB threshold backpressure
+export const CHUNK_SIZE = 64 * 1024; // 64 KB
+const MAX_BUFFERED_AMOUNT = 4 * 1024 * 1024; // 4 MB
 
 export interface IncomingFileBuffer {
-  meta: FileMetadata;
+  meta: FileMetaPayload;
   chunks: ArrayBuffer[];
   receivedBytes: number;
   startTime: number;
@@ -21,36 +21,65 @@ export function sendControlMessage(
   }
 }
 
+export function sendTextOverDataChannel(
+  channel: RTCDataChannel,
+  text: string
+): { id: string; text: string; timestamp: number } {
+  if (channel.readyState !== "open") {
+    throw new Error("Koneksi P2P belum terbuka.");
+  }
+  const payload = {
+    id: crypto.randomUUID(),
+    text,
+    timestamp: Date.now(),
+  };
+  sendControlMessage(channel, {
+    type: "TEXT_MESSAGE",
+    payload,
+  });
+  return payload;
+}
+
 function waitForBufferDrain(channel: RTCDataChannel): Promise<void> {
   return new Promise((resolve, reject) => {
     if (channel.readyState !== "open") {
-      reject(new Error("Koneksi DataChannel terputus."));
+      reject(new Error("Koneksi P2P terputus."));
       return;
     }
     if (channel.bufferedAmount <= MAX_BUFFERED_AMOUNT) {
       resolve();
       return;
     }
-
+    channel.bufferedAmountLowThreshold = MAX_BUFFERED_AMOUNT / 2;
     const onLow = () => {
-      cleanup();
+      channel.removeEventListener("bufferedamountlow", onLow);
       resolve();
     };
-    const onClose = () => {
-      cleanup();
-      reject(new Error("Koneksi ditutup saat transfer berlangsung."));
-    };
-    const cleanup = () => {
-      channel.removeEventListener("bufferedamountlow", onLow);
-      channel.removeEventListener("close", onClose);
-    };
-
     channel.addEventListener("bufferedamountlow", onLow);
-    channel.addEventListener("close", onClose);
   });
 }
 
-export interface SendFileOptions {
+function waitWhilePaused(
+  isPaused: () => boolean,
+  isCancelled: () => boolean
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const check = () => {
+      if (isCancelled()) {
+        reject(new Error("Transfer dibatalkan."));
+        return;
+      }
+      if (!isPaused()) {
+        resolve();
+        return;
+      }
+      setTimeout(check, 120);
+    };
+    check();
+  });
+}
+
+export interface StreamFileOptions {
   transferId: string;
   file: File;
   channel: RTCDataChannel;
@@ -64,14 +93,20 @@ export interface SendFileOptions {
   }) => void;
 }
 
-export async function streamFileOverDataChannel(
-  options: SendFileOptions
-): Promise<void> {
-  const { transferId, file, channel, isPaused, isCancelled, onProgress } =
-    options;
+export async function streamFileOverDataChannel({
+  transferId,
+  file,
+  channel,
+  isPaused,
+  isCancelled,
+  onProgress,
+}: StreamFileOptions): Promise<void> {
+  if (channel.readyState !== "open") {
+    throw new Error("Koneksi P2P belum terbuka.");
+  }
 
   const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
-  const meta: FileMetadata = {
+  const meta: FileMetaPayload = {
     transferId,
     name: file.name,
     size: file.size,
@@ -84,61 +119,49 @@ export async function streamFileOverDataChannel(
 
   let offset = 0;
   const startTime = performance.now();
-  let lastReportTime = startTime;
-  let lastReportBytes = 0;
+  let lastTickTime = startTime;
+  let lastTickBytes = 0;
 
   while (offset < file.size) {
     if (isCancelled()) {
-      sendControlMessage(channel, {
-        type: "TRANSFER_CANCEL",
-        transferId,
-        reason: "Dibatalkan oleh pengirim",
-      });
       throw new Error("Transfer dibatalkan.");
     }
-
-    while (isPaused()) {
-      if (isCancelled()) {
-        throw new Error("Transfer dibatalkan.");
-      }
-      await new Promise((r) => setTimeout(r, 150));
+    if (isPaused()) {
+      await waitWhilePaused(isPaused, isCancelled);
     }
-
-    if (channel.readyState !== "open") {
-      throw new Error("Koneksi terputus saat mengirim file.");
-    }
-
     if (channel.bufferedAmount > MAX_BUFFERED_AMOUNT) {
       await waitForBufferDrain(channel);
     }
 
     const slice = file.slice(offset, offset + CHUNK_SIZE);
     const buffer = await slice.arrayBuffer();
-    channel.send(buffer);
 
+    if (channel.readyState !== "open") {
+      throw new Error("Koneksi P2P terputus di tengah transfer.");
+    }
+
+    channel.send(buffer);
     offset += buffer.byteLength;
 
     const now = performance.now();
-    const elapsedSinceReport = (now - lastReportTime) / 1000;
-
-    if (elapsedSinceReport >= 0.2 || offset >= file.size) {
-      const bytesDelta = offset - lastReportBytes;
-      const instantSpeed =
-        elapsedSinceReport > 0 ? bytesDelta / elapsedSinceReport : 0;
-      const remainingBytes = Math.max(0, file.size - offset);
-      const eta = instantSpeed > 0 ? remainingBytes / instantSpeed : null;
+    const elapsed = (now - lastTickTime) / 1000;
+    if (elapsed >= 0.15 || offset >= file.size) {
+      const deltaBytes = offset - lastTickBytes;
+      const speed = elapsed > 0 ? deltaBytes / elapsed : 0;
+      const remaining = Math.max(0, file.size - offset);
+      const eta = speed > 0 ? remaining / speed : null;
       const progress =
         file.size === 0 ? 100 : Math.min(100, (offset / file.size) * 100);
 
       onProgress({
         bytesTransferred: offset,
         progress,
-        speedBytesPerSec: instantSpeed,
+        speedBytesPerSec: speed,
         etaSeconds: eta,
       });
 
-      lastReportTime = now;
-      lastReportBytes = offset;
+      lastTickTime = now;
+      lastTickBytes = offset;
     }
   }
 

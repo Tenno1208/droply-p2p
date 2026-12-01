@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ControlMessage,
+  SharedTextItem,
   TransferHistoryEntry,
   TransferItem,
 } from "@/types/transfer";
 import {
   IncomingFileBuffer,
   sendControlMessage,
+  sendTextOverDataChannel,
   streamFileOverDataChannel,
 } from "@/services/transfer.service";
 import {
@@ -17,13 +19,16 @@ import {
   getLocalTransferHistory,
   triggerBrowserDownload,
 } from "@/utils/file";
+import { bundleFilesToZip } from "@/utils/zip";
 
 export function useFileTransfer(
   dataChannel: RTCDataChannel | null,
-  peerName: string
+  peerName: string,
+  autoDownload = true
 ) {
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
   const [history, setHistory] = useState<TransferHistoryEntry[]>([]);
+  const [messages, setMessages] = useState<SharedTextItem[]>([]);
   const [notification, setNotification] = useState<string | null>(null);
 
   const pausedIdsRef = useRef<Set<string>>(new Set());
@@ -32,6 +37,8 @@ export function useFileTransfer(
   const objectUrlsRef = useRef<string[]>([]);
   const isSendingRef = useRef(false);
   const sendQueueRef = useRef<Array<{ id: string; file: File }>>([]);
+  const autoDownloadRef = useRef(autoDownload);
+  autoDownloadRef.current = autoDownload;
 
   useEffect(() => {
     setHistory(getLocalTransferHistory());
@@ -164,16 +171,51 @@ export function useFileTransfer(
   }, [dataChannel, peerName, recordHistory, showToast]);
 
   const enqueueFiles = useCallback(
-    (fileList: FileList | File[]) => {
+    async (fileList: FileList | File[], options?: { asZip?: boolean }) => {
       if (!dataChannel || dataChannel.readyState !== "open") {
         showToast("Hubungkan perangkat terlebih dahulu sebelum mengirim file.");
         return;
       }
 
-      const files = Array.from(fileList);
-      if (files.length === 0) return;
+      const rawFiles = Array.from(fileList);
+      if (rawFiles.length === 0) return;
 
-      const newItems: TransferItem[] = files.map((file) => {
+      let filesToSend = rawFiles;
+
+      if (options?.asZip && rawFiles.length > 0) {
+        const zipTempId = crypto.randomUUID();
+        setTransfers((prev) => [
+          {
+            id: zipTempId,
+            name: `Membungkus ${rawFiles.length} file ke ZIP...`,
+            size: rawFiles.reduce((acc, f) => acc + f.size, 0),
+            mimeType: "application/zip",
+            direction: "send",
+            status: "zipping",
+            progress: 0,
+            bytesTransferred: 0,
+            speedBytesPerSec: 0,
+            etaSeconds: null,
+            peerName,
+            createdAt: Date.now(),
+          },
+          ...prev,
+        ]);
+
+        try {
+          const zippedFile = await bundleFilesToZip(rawFiles);
+          setTransfers((prev) => prev.filter((item) => item.id !== zipTempId));
+          filesToSend = [zippedFile];
+        } catch (err) {
+          setTransfers((prev) => prev.filter((item) => item.id !== zipTempId));
+          showToast(
+            err instanceof Error ? err.message : "Gagal membuat arsip ZIP."
+          );
+          return;
+        }
+      }
+
+      const newItems: TransferItem[] = filesToSend.map((file) => {
         const id = crypto.randomUUID();
         sendQueueRef.current.push({ id, file });
         return {
@@ -198,6 +240,35 @@ export function useFileTransfer(
     [dataChannel, peerName, processNextInQueue, showToast]
   );
 
+  const sendText = useCallback(
+    (rawText: string) => {
+      const trimmed = rawText.trim();
+      if (!trimmed) return;
+      if (!dataChannel || dataChannel.readyState !== "open") {
+        showToast("Hubungkan perangkat terlebih dahulu sebelum mengirim teks.");
+        return;
+      }
+
+      try {
+        const sent = sendTextOverDataChannel(dataChannel, trimmed);
+        setMessages((prev) => [
+          {
+            id: sent.id,
+            text: sent.text,
+            direction: "send",
+            timestamp: sent.timestamp,
+            peerName,
+          },
+          ...prev,
+        ]);
+        showToast("Teks terkirim ke perangkat lawan.");
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Gagal mengirim teks.");
+      }
+    },
+    [dataChannel, peerName, showToast]
+  );
+
   const handleIncomingData = useCallback(
     (data: string | ArrayBuffer) => {
       if (typeof data === "string") {
@@ -205,6 +276,21 @@ export function useFileTransfer(
         try {
           message = JSON.parse(data) as ControlMessage;
         } catch {
+          return;
+        }
+
+        if (message.type === "TEXT_MESSAGE") {
+          setMessages((prev) => [
+            {
+              id: message.payload.id,
+              text: message.payload.text,
+              direction: "receive",
+              timestamp: message.payload.timestamp,
+              peerName,
+            },
+            ...prev,
+          ]);
+          showToast(`Pesan teks baru dari ${peerName}`);
           return;
         }
 
@@ -274,7 +360,9 @@ export function useFileTransfer(
             timestamp: completedAt,
           });
 
-          triggerBrowserDownload(downloadUrl, active.meta.name);
+          if (autoDownloadRef.current) {
+            triggerBrowserDownload(downloadUrl, active.meta.name);
+          }
           showToast(`Diterima: ${active.meta.name}`);
           incomingBufferRef.current = null;
         } else if (message.type === "TRANSFER_CANCEL") {
@@ -325,7 +413,6 @@ export function useFileTransfer(
         return;
       }
 
-      // Data biner (ArrayBuffer chunk)
       const active = incomingBufferRef.current;
       if (!active) return;
 
@@ -435,14 +522,22 @@ export function useFileTransfer(
     setHistory([]);
   }, []);
 
+  const clearMessages = useCallback(() => {
+    setMessages([]);
+  }, []);
+
   return {
     transfers,
     history,
+    messages,
     notification,
     enqueueFiles,
+    sendText,
     handleIncomingData,
     togglePauseTransfer,
     cancelTransfer,
     clearHistory,
+    clearMessages,
+    showToast,
   };
 }

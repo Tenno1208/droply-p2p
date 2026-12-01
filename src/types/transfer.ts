@@ -2,13 +2,14 @@ export type TransferDirection = "send" | "receive";
 
 export type TransferStatus =
   | "queued"
+  | "zipping"
   | "transferring"
   | "paused"
   | "completed"
-  | "cancelled"
-  | "failed";
+  | "failed"
+  | "cancelled";
 
-export interface FileMetadata {
+export interface FileMetaPayload {
   transferId: string;
   name: string;
   size: number;
@@ -17,17 +18,6 @@ export interface FileMetadata {
   chunkSize: number;
 }
 
-export type ControlMessage =
-  | { type: "FILE_META"; payload: FileMetadata }
-  | { type: "FILE_ACK"; transferId: string }
-  | { type: "FILE_COMPLETE"; transferId: string }
-  | { type: "TRANSFER_PAUSE"; transferId: string }
-  | { type: "TRANSFER_RESUME"; transferId: string }
-  | { type: "TRANSFER_CANCEL"; transferId: string; reason?: string }
-  | { type: "DEVICE_INFO"; payload: { name: string; deviceType: string } }
-  | { type: "PING"; timestamp: number }
-  | { type: "PONG"; timestamp: number };
-
 export interface TransferItem {
   id: string;
   name: string;
@@ -35,14 +25,14 @@ export interface TransferItem {
   mimeType: string;
   direction: TransferDirection;
   status: TransferStatus;
-  progress: number; // 0 - 100
+  progress: number;
   bytesTransferred: number;
   speedBytesPerSec: number;
   etaSeconds: number | null;
   peerName: string;
   createdAt: number;
   completedAt?: number;
-  downloadUrl?: string; // Object URL lokal untuk file yang diterima
+  downloadUrl?: string;
   error?: string;
 }
 
@@ -52,7 +42,26 @@ export interface TransferHistoryEntry {
   size: number;
   mimeType: string;
   direction: TransferDirection;
-  status: Extract<TransferStatus, "completed" | "cancelled" | "failed">;
+  status: TransferStatus;
   peerName: string;
   timestamp: number;
 }
+
+export interface SharedTextItem {
+  id: string;
+  text: string;
+  direction: TransferDirection;
+  timestamp: number;
+  peerName: string;
+}
+
+export type ControlMessage =
+  | { type: "FILE_META"; payload: FileMetaPayload }
+  | { type: "FILE_COMPLETE"; transferId: string }
+  | { type: "TRANSFER_CANCEL"; transferId: string; reason?: string }
+  | { type: "TRANSFER_PAUSE"; transferId: string }
+  | { type: "TRANSFER_RESUME"; transferId: string }
+  | {
+      type: "TEXT_MESSAGE";
+      payload: { id: string; text: string; timestamp: number };
+    };

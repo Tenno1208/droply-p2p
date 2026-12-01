@@ -17,9 +17,16 @@ import {
   Shield,
   Sliders,
   UserCircle2,
+  FolderArchive,
+  Share2,
 } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import { detectLocalDevice } from "@/utils/format";
+import {
+  AVATAR_PRESETS,
+  getStoredDeviceProfile,
+  saveStoredDeviceProfile,
+} from "@/utils/device-profile";
 import { usePairing } from "@/hooks/usePairing";
 import { useWebRTC } from "@/hooks/useWebRTC";
 import { useFileTransfer } from "@/hooks/useFileTransfer";
@@ -30,6 +37,7 @@ import { DeviceCard } from "@/components/dashboard/DeviceCard";
 import { TransferHistory } from "@/components/dashboard/TransferHistory";
 import { DropZone } from "@/components/transfer/DropZone";
 import { TransferQueue } from "@/components/transfer/TransferQueue";
+import { QuickTextSync } from "@/components/transfer/QuickTextSync";
 import { PairingModal } from "@/components/pairing/PairingModal";
 
 export default function DroplyP2PPage() {
@@ -37,11 +45,33 @@ export default function DroplyP2PPage() {
   const [authReady, setAuthReady] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [isPairingOpen, setIsPairingOpen] = useState(false);
-  const [customDeviceName, setCustomDeviceName] = useState("");
-  const [autoDownload, setAutoDownload] = useState(true);
-  const autoJoinedCodeRef = useRef<string | null>(null);
 
-  // Autentikasi otomatis (mendukung Google atau sesi P2P instan tanpa hambatan)
+  // Custom Device Nickname & Avatar (persisten di localStorage)
+  const [customDeviceName, setCustomDeviceName] = useState("");
+  const [deviceAvatar, setDeviceAvatar] = useState("⚡");
+  const [autoDownload, setAutoDownload] = useState(true);
+
+  // Buffer hasil Web Share Target dari menu Share HP
+  const [pendingSharedFiles, setPendingSharedFiles] = useState<File[]>([]);
+  const [pendingSharedText, setPendingSharedText] = useState<string>("");
+
+  const autoJoinedCodeRef = useRef<string | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Muat profil perangkat kustom dari localStorage
+  useEffect(() => {
+    const saved = getStoredDeviceProfile();
+    setCustomDeviceName(saved.customName);
+    setDeviceAvatar(saved.avatar);
+  }, []);
+
+  function handleUpdateProfile(nextName: string, nextAvatar: string) {
+    setCustomDeviceName(nextName);
+    setDeviceAvatar(nextAvatar);
+    saveStoredDeviceProfile({ customName: nextName, avatar: nextAvatar });
+  }
+
+  // Autentikasi otomatis
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
@@ -52,7 +82,7 @@ export default function DroplyP2PPage() {
           const cred = await signInAnonymously(auth);
           setUser(cred.user);
         } catch {
-          // Fallback jika anonymous auth belum diaktifkan di Firebase Console
+          // Fallback jika anonymous auth belum aktif
         } finally {
           setAuthReady(true);
         }
@@ -64,11 +94,16 @@ export default function DroplyP2PPage() {
   const localDevice = useMemo(() => {
     if (!user) return null;
     const detected = detectLocalDevice(user.uid);
-    if (customDeviceName.trim()) {
-      return { ...detected, name: customDeviceName.trim() };
-    }
-    return detected;
-  }, [user, customDeviceName]);
+    const displayName = customDeviceName.trim()
+      ? `${deviceAvatar} ${customDeviceName.trim()}`
+      : `${deviceAvatar} ${detected.name}`;
+    return {
+      ...detected,
+      name: displayName,
+      customName: customDeviceName.trim() || undefined,
+      avatar: deviceAvatar,
+    };
+  }, [user, customDeviceName, deviceAvatar]);
 
   const {
     room,
@@ -80,14 +115,11 @@ export default function DroplyP2PPage() {
     leaveRoom,
   } = usePairing(localDevice);
 
-  // Ref jembatan agar useWebRTC selalu memanggil handler transfer terbaru
   const incomingHandlerRef = useRef<(data: string | ArrayBuffer) => void>(
     () => {}
   );
 
-  const handlePeerDisconnected = useCallback(() => {
-    // Tetap pertahankan riwayat; status koneksi otomatis diperbarui
-  }, []);
+  const handlePeerDisconnected = useCallback(() => {}, []);
 
   const {
     connectionState,
@@ -105,15 +137,84 @@ export default function DroplyP2PPage() {
   const {
     transfers,
     history,
+    messages,
     notification,
     enqueueFiles,
+    sendText,
     handleIncomingData,
     togglePauseTransfer,
     cancelTransfer,
     clearHistory,
-  } = useFileTransfer(dataChannel, remoteDevice?.name || "Paired Device");
+    clearMessages,
+    showToast,
+  } = useFileTransfer(
+    dataChannel,
+    remoteDevice?.name || "Paired Device",
+    autoDownload
+  );
 
   incomingHandlerRef.current = handleIncomingData;
+
+  // Baca data dari Web Share Target (/?shared=1)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("shared") !== "1") return;
+
+    (async () => {
+      try {
+        const cache = await caches.open("droply-share-target-v1");
+        const manifestRes = await cache.match("/__shared_manifest.json");
+        if (!manifestRes) return;
+
+        const manifest = (await manifestRes.json()) as {
+          text?: string;
+          fileNames?: Array<{ key: string; name: string; type: string }>;
+        };
+
+        const restoredFiles: File[] = [];
+        for (const entry of manifest.fileNames || []) {
+          const fileRes = await cache.match(entry.key);
+          if (fileRes) {
+            const blob = await fileRes.blob();
+            restoredFiles.push(
+              new File([blob], entry.name, { type: entry.type })
+            );
+          }
+        }
+
+        if (restoredFiles.length > 0) setPendingSharedFiles(restoredFiles);
+        if (manifest.text) setPendingSharedText(manifest.text);
+
+        await caches.delete("droply-share-target-v1");
+        window.history.replaceState({}, "", "/");
+        showToast("Konten dari menu Share siap dikirim!");
+      } catch {
+        // Abaikan jika cache kosong
+      }
+    })();
+  }, [showToast]);
+
+  // Kirim otomatis konten Share Target begitu P2P tersambung
+  useEffect(() => {
+    if (connectionState !== "connected") return;
+    if (pendingSharedFiles.length > 0) {
+      void enqueueFiles(pendingSharedFiles, {
+        asZip: pendingSharedFiles.length > 3,
+      });
+      setPendingSharedFiles([]);
+    }
+    if (pendingSharedText) {
+      sendText(pendingSharedText);
+      setPendingSharedText("");
+    }
+  }, [
+    connectionState,
+    pendingSharedFiles,
+    pendingSharedText,
+    enqueueFiles,
+    sendText,
+  ]);
 
   // Auto-join jika dibuka melalui hasil scan QR Code (?code=123456)
   useEffect(() => {
@@ -122,7 +223,11 @@ export default function DroplyP2PPage() {
 
     const params = new URLSearchParams(window.location.search);
     const urlCode = params.get("code");
-    if (urlCode && /^\d{6}$/.test(urlCode) && autoJoinedCodeRef.current !== urlCode) {
+    if (
+      urlCode &&
+      /^\d{6}$/.test(urlCode) &&
+      autoJoinedCodeRef.current !== urlCode
+    ) {
       autoJoinedCodeRef.current = urlCode;
       void joinWithCode(urlCode).then(() => {
         window.history.replaceState({}, "", window.location.pathname);
@@ -130,7 +235,6 @@ export default function DroplyP2PPage() {
     }
   }, [localDevice, room, joinWithCode]);
 
-  // Tutup modal pairing otomatis begitu koneksi P2P tersambung
   useEffect(() => {
     if (connectionState === "connected") {
       setIsPairingOpen(false);
@@ -169,7 +273,6 @@ export default function DroplyP2PPage() {
     );
   }
 
-  // Fallback jika Anonymous Auth dimatikan di Console
   if (!user) {
     return (
       <div className="min-h-screen bg-[#080912] flex items-center justify-center p-4">
@@ -215,6 +318,31 @@ export default function DroplyP2PPage() {
         />
 
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6">
+          {/* Banner jika ada file/teks masuk dari menu Share HP */}
+          {(pendingSharedFiles.length > 0 || pendingSharedText) && !isConnected && (
+            <div className="glass-panel rounded-2xl p-4 border border-[#8B5CF6]/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Share2 className="h-5 w-5 text-[#A78BFA] shrink-0" />
+                <div className="text-xs">
+                  <p className="font-semibold text-white">
+                    {pendingSharedFiles.length > 0
+                      ? `${pendingSharedFiles.length} file dari menu Share siap dikirim`
+                      : "Teks/link dari menu Share siap dikirim"}
+                  </p>
+                  <p className="text-[#9295AA]">
+                    Hubungkan perangkat tujuan untuk langsung mengirim otomatis.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsPairingOpen(true)}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-xs font-semibold text-white cursor-pointer"
+              >
+                Pair Sekarang
+              </button>
+            </div>
+          )}
+
           {(activeTab === "home" || activeTab === "transfer") && (
             <>
               {activeTab === "home" && (
@@ -237,26 +365,61 @@ export default function DroplyP2PPage() {
               />
 
               <section className="glass-panel rounded-3xl p-6 space-y-5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-base font-bold text-white">
                       Send & Receive Files
                     </h3>
                     <p className="text-xs text-[#9295AA]">
-                      Transfer biner langsung melalui WebRTC DataChannel (64KB
-                      chunks)
+                      Transfer biner langsung 100% lossless via WebRTC
+                      DataChannel
                     </p>
                   </div>
-                  {isConnected && (
-                    <span className="text-xs font-medium text-emerald-400">
-                      Siap mengirim & menerima
-                    </span>
-                  )}
+
+                  <div className="flex items-center gap-2.5">
+                    {/* Input tersembunyi untuk pilih folder utuh & auto-ZIP */}
+                    <input
+                      ref={folderInputRef}
+                      type="file"
+                      multiple
+                      // @ts-expect-error webkitdirectory didukung browser modern
+                      webkitdirectory="true"
+                      directory="true"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files.length > 0) {
+                          void enqueueFiles(e.target.files, { asZip: true });
+                          e.target.value = "";
+                        }
+                      }}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isConnected) {
+                          setIsPairingOpen(true);
+                          return;
+                        }
+                        folderInputRef.current?.click();
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <FolderArchive className="h-3.5 w-3.5 text-[#A78BFA]" />
+                      <span>Kirim Folder (Auto-ZIP)</span>
+                    </button>
+
+                    {isConnected && (
+                      <span className="text-xs font-medium text-emerald-400">
+                        Siap kirim & terima
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <DropZone
                   disabled={!isConnected}
-                  onFilesSelected={enqueueFiles}
+                  onFilesSelected={(files) => void enqueueFiles(files)}
                   onRequestPair={() => setIsPairingOpen(true)}
                 />
 
@@ -266,6 +429,15 @@ export default function DroplyP2PPage() {
                   onCancel={cancelTransfer}
                 />
               </section>
+
+              {/* Panel Instant Text & Clipboard Sync */}
+              <QuickTextSync
+                disabled={!isConnected}
+                messages={messages}
+                onSendText={sendText}
+                onClearMessages={clearMessages}
+                onRequestPair={() => setIsPairingOpen(true)}
+              />
 
               {activeTab === "home" && (
                 <TransferHistory items={history} onClear={clearHistory} />
@@ -297,16 +469,42 @@ export default function DroplyP2PPage() {
                 </h2>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-5">
                 <div>
                   <label className="block text-xs font-medium text-[#9295AA] mb-2">
-                    Nama Tampilan Perangkat Ini
+                    Pilih Avatar Perangkat
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {AVATAR_PRESETS.map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() =>
+                          handleUpdateProfile(customDeviceName, emoji)
+                        }
+                        className={`h-10 w-10 rounded-xl text-lg flex items-center justify-center border transition cursor-pointer ${
+                          deviceAvatar === emoji
+                            ? "bg-[#8B5CF6]/20 border-[#8B5CF6]"
+                            : "bg-[#080912] border-white/10 hover:border-white/25"
+                        }`}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#9295AA] mb-2">
+                    Custom Nickname Perangkat Ini (Tersimpan Otomatis)
                   </label>
                   <input
                     type="text"
                     value={customDeviceName}
-                    onChange={(e) => setCustomDeviceName(e.target.value)}
-                    placeholder={localDevice?.name || "My Laptop / Phone"}
+                    onChange={(e) =>
+                      handleUpdateProfile(e.target.value, deviceAvatar)
+                    }
+                    placeholder="Contoh: Laptop Utama / Samsung A55"
                     className="w-full px-4 py-3 rounded-2xl bg-[#080912] border border-white/10 text-sm text-white focus:border-[#8B5CF6] focus:outline-none"
                   />
                 </div>
@@ -382,7 +580,6 @@ export default function DroplyP2PPage() {
         onJoinRoom={joinWithCode}
       />
 
-      {/* Toast Notification */}
       <AnimatePresence>
         {notification && (
           <motion.div
