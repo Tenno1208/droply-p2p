@@ -1,36 +1,32 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ⚡ Droply — Zero-Cloud Instant P2P File & Text Transfer
 
-## Getting Started
+**Droply** is an AirDrop-inspired, browser-based peer-to-peer (P2P) file and clipboard transfer web application built with **Next.js App Router**, **WebRTC DataChannel**, and **Cloud Firestore** signaling. Files stream directly between devices in raw binary chunks—preserving **100% original resolution and metadata** without ever uploading user files to cloud storage.
 
-First, run the development server:
+🌐 **Live Demo:** [droply-p2p.vercel.app](https://droply-p2p.vercel.app)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+---
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## ✨ Key Features
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **100% Lossless Binary P2P Transfer**: Streams raw `ArrayBuffer` chunks (64 KB) over `RTCDataChannel` with automatic backpressure management (`bufferedAmountLowThreshold`)—zero compression or quality loss on 4K videos, RAW photos, or archives.
+- **6-Digit Room Code & Instant QR Auto-Join**: Pair phones and laptops in seconds via a 6-digit code or by scanning a QR code (`/?code=XXXXXX`).
+- **Instant Text & Clipboard Sync**: Send URLs, OTP codes, or notes directly to the paired device with **Paste & Send** and **1-Click Copy**.
+- **Folder & Multi-File Auto-ZIP**: Select an entire directory (`webkitdirectory`) and bundle it into a `.zip` archive client-side using `fflate` before streaming.
+- **PWA & Android/Desktop Web Share Target**: Installable Progressive Web App (`manifest.json` + Service Worker) that appears directly inside the native OS **Share** sheet.
+- **Custom Device Nickname & Avatar**: Personalize device display names and emoji avatars persisted in `localStorage`.
+- **Transfer Controls & Local History**: Pause, resume, or cancel active transfers in real time with local session history tracking.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## 🏗️ Architecture Overview
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```text
+┌─────────────────────┐         Firebase Firestore         ┌─────────────────────┐
+│   Host Device       │      (Signaling & ICE Exchange)    │   Guest Device      │
+│  (Laptop / Phone)   │◄──────────────────────────────────►│  (Phone / Laptop)   │
+└──────────┬──────────┘                                    └──────────┬──────────┘
+           │                                                          │
+           │             Direct WebRTC RTCDataChannel                 │
+           │     (64KB Raw Binary Chunks + DTLS Encryption)           │
+           └──────────────────────────────────────────────────────────┘
+                        Zero Cloud Storage • LAN Speed
