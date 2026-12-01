@@ -1,13 +1,10 @@
 import {
   collection,
   doc,
+  getDoc,
   setDoc,
-  getDocs,
   updateDoc,
   onSnapshot,
-  query,
-  where,
-  limit,
   addDoc,
   serverTimestamp,
   Timestamp,
@@ -31,7 +28,7 @@ export async function createPairingRoom(
   hostDevice: DeviceInfo
 ): Promise<PairingRoom> {
   const code = generatePairingCode();
-  const roomRef = doc(collection(db, ROOMS_COLLECTION));
+  const roomRef = doc(db, ROOMS_COLLECTION, code);
   const now = Date.now();
   const expiresAt = Timestamp.fromMillis(now + ROOM_TTL_MS);
 
@@ -52,7 +49,7 @@ export async function createPairingRoom(
   await setDoc(roomRef, roomPayload);
 
   return {
-    id: roomRef.id,
+    id: code,
     ...roomPayload,
     createdAt: Timestamp.fromMillis(now),
     updatedAt: Timestamp.fromMillis(now),
@@ -68,29 +65,28 @@ export async function joinPairingRoomByCode(
     throw new Error("Kode pairing harus berupa 6 digit angka.");
   }
 
-  // Sertakan filter expiresAt > Timestamp.now() agar cocok persis dengan Firestore Rules
-  const snap = await getDocs(
-    query(
-      collection(db, ROOMS_COLLECTION),
-      where("code", "==", code),
-      where("status", "==", "waiting"),
-      where("expiresAt", ">", Timestamp.now()),
-      limit(1)
-    )
-  );
+  const roomRef = doc(db, ROOMS_COLLECTION, code);
+  const roomSnap = await getDoc(roomRef);
 
-  if (snap.empty) {
-    throw new Error("Kode pairing tidak ditemukan, sudah dipakai, atau kedaluwarsa.");
+  if (!roomSnap.exists()) {
+    throw new Error("Kode pairing tidak ditemukan.");
   }
 
-  const roomDoc = snap.docs[0];
-  const data = roomDoc.data() as Omit<PairingRoom, "id">;
+  const data = roomSnap.data() as Omit<PairingRoom, "id">;
+
+  if (data.status !== "waiting" || data.guestUid !== null) {
+    throw new Error("Kode pairing sudah digunakan oleh perangkat lain.");
+  }
+
+  if (data.expiresAt && data.expiresAt.toMillis() < Date.now()) {
+    throw new Error("Kode pairing sudah kedaluwarsa. Buat kode baru.");
+  }
 
   if (data.hostUid === guestDevice.uid) {
-    throw new Error("Tidak dapat melakukan pairing dengan sesi perangkat yang sama.");
+    throw new Error("Tidak dapat pairing dengan sesi browser yang sama.");
   }
 
-  await updateDoc(roomDoc.ref, {
+  await updateDoc(roomRef, {
     guestUid: guestDevice.uid,
     guestDevice,
     status: "paired",
@@ -98,7 +94,7 @@ export async function joinPairingRoomByCode(
   });
 
   return {
-    id: roomDoc.id,
+    id: code,
     ...data,
     guestUid: guestDevice.uid,
     guestDevice,
