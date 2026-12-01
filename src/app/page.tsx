@@ -94,13 +94,14 @@ export default function DroplyP2PPage() {
   const localDevice = useMemo(() => {
     if (!user) return null;
     const detected = detectLocalDevice(user.uid);
-    const displayName = customDeviceName.trim()
-      ? `${deviceAvatar} ${customDeviceName.trim()}`
+    const trimmedCustom = customDeviceName.trim();
+    const displayName = trimmedCustom
+      ? `${deviceAvatar} ${trimmedCustom}`
       : `${deviceAvatar} ${detected.name}`;
     return {
       ...detected,
       name: displayName,
-      customName: customDeviceName.trim() || undefined,
+      customName: trimmedCustom || null,
       avatar: deviceAvatar,
     };
   }, [user, customDeviceName, deviceAvatar]);

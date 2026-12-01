@@ -14,7 +14,7 @@ export type ConnectionState =
 export interface DeviceInfo {
   uid: string;
   name: string;
-  customName?: string;
+  customName?: string | null;
   avatar?: string;
   type: DeviceType;
   browser: string;
