@@ -382,9 +382,7 @@ export default function DroplyP2PPage() {
                       ref={folderInputRef}
                       type="file"
                       multiple
-                      // @ts-expect-error webkitdirectory didukung browser modern
                       webkitdirectory="true"
-                      directory="true"
                       className="hidden"
                       onChange={(e) => {
                         if (e.target.files && e.target.files.length > 0) {
