@@ -31,9 +31,11 @@ import {
 import { usePairing } from "@/hooks/usePairing";
 import { useWebRTC } from "@/hooks/useWebRTC";
 import { useFileTransfer } from "@/hooks/useFileTransfer";
+import { useNearbyDevices } from "@/hooks/useNearbyDevices";
 import { Sidebar, NavTab } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { HeroSection } from "@/components/dashboard/HeroSection";
+import { NearbyRadar } from "@/components/dashboard/NearbyRadar";
 import { DeviceCard } from "@/components/dashboard/DeviceCard";
 import { TransferHistory } from "@/components/dashboard/TransferHistory";
 import { DropZone } from "@/components/transfer/DropZone";
@@ -145,6 +147,23 @@ export default function DroplyP2PPage() {
     role,
     onDataMessage: (data) => incomingHandlerRef.current(data),
     onPeerDisconnected: handlePeerDisconnected,
+  });
+
+  // Radar Perangkat Terdekat otomatis untuk Wi-Fi / Hotspot yang sama
+  const {
+    nearbyPeers,
+    incomingInvite,
+    requestingPeerUid,
+    isScanning,
+    connectToNearbyPeer,
+    acceptIncomingInvite,
+    declineIncomingInvite,
+  } = useNearbyDevices({
+    localDevice,
+    connectionState,
+    activeRoomCode: room?.code,
+    onStartHosting: startHosting,
+    onJoinWithCode: joinWithCode,
   });
 
   const {
@@ -402,6 +421,18 @@ export default function DroplyP2PPage() {
                 />
               )}
 
+              {/* Radar Perangkat Terdekat Otomatis (Wi-Fi / Hotspot Sama) */}
+              <NearbyRadar
+                peers={nearbyPeers}
+                incomingInvite={incomingInvite}
+                requestingPeerUid={requestingPeerUid}
+                isScanning={isScanning}
+                isConnected={isConnected}
+                onConnectPeer={(peer) => void connectToNearbyPeer(peer)}
+                onAcceptInvite={() => void acceptIncomingInvite()}
+                onDeclineInvite={() => void declineIncomingInvite()}
+              />
+
               <DeviceCard
                 localDevice={localDevice}
                 remoteDevice={remoteDevice}
@@ -491,14 +522,26 @@ export default function DroplyP2PPage() {
           )}
 
           {activeTab === "devices" && (
-            <DeviceCard
-              localDevice={localDevice}
-              remoteDevice={remoteDevice}
-              connectionState={connectionState}
-              roomCode={room?.code}
-              onOpenPairing={() => setIsPairingOpen(true)}
-              onDisconnect={() => void handleDisconnect()}
-            />
+            <div className="space-y-6">
+              <NearbyRadar
+                peers={nearbyPeers}
+                incomingInvite={incomingInvite}
+                requestingPeerUid={requestingPeerUid}
+                isScanning={isScanning}
+                isConnected={isConnected}
+                onConnectPeer={(peer) => void connectToNearbyPeer(peer)}
+                onAcceptInvite={() => void acceptIncomingInvite()}
+                onDeclineInvite={() => void declineIncomingInvite()}
+              />
+              <DeviceCard
+                localDevice={localDevice}
+                remoteDevice={remoteDevice}
+                connectionState={connectionState}
+                roomCode={room?.code}
+                onOpenPairing={() => setIsPairingOpen(true)}
+                onDisconnect={() => void handleDisconnect()}
+              />
+            </div>
           )}
 
           {activeTab === "history" && (
