@@ -38,41 +38,43 @@ export function DropZone({
           inputRef.current?.click();
         }
       }}
-      className={`rounded-3xl p-8 sm:p-10 text-center border-2 border-dashed transition-all cursor-pointer ${
+      className={`group relative overflow-hidden rounded-[22px] sm:rounded-3xl p-6 sm:p-10 text-center border border-dashed transition-all duration-300 cursor-pointer ${
         disabled
-          ? "border-white/10 bg-[#111322]/40 hover:border-[#8B5CF6]/40"
+          ? "border-white/[0.11] bg-[#080912]/55 hover:border-[#E8D5B0]/35 hover:bg-[#0D0C17]/75"
           : dragging
-            ? "border-[#8B5CF6] bg-[#8B5CF6]/15 scale-[1.01]"
-            : "border-white/15 bg-[#111322]/60 hover:border-[#8B5CF6]/50 hover:bg-[#111322]/85"
+            ? "border-[#E8D5B0] bg-[#E8D5B0]/10 scale-[1.005] shadow-[0_0_40px_-10px_rgba(232,213,176,0.25)]"
+            : "border-white/[0.15] bg-[#080912]/65 hover:border-[#E8D5B0]/45 hover:bg-[#0E0D18]/85"
       }`}
     >
-      <div className="mx-auto h-14 w-14 rounded-2xl bg-gradient-to-br from-[#8B5CF6]/20 to-[#6366F1]/20 border border-[#8B5CF6]/30 flex items-center justify-center text-[#A78BFA] mb-4">
+      <div className="mx-auto h-13 w-13 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-br from-[#E8D5B0]/18 to-[#8B5CF6]/15 border border-[#E8D5B0]/30 flex items-center justify-center text-[#F7ECD6] mb-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] group-hover:scale-105 transition-transform">
         {disabled ? (
-          <Lock className="h-6 w-6" />
+          <Lock className="h-5 w-5 sm:h-6 sm:w-6" />
         ) : (
-          <UploadCloud className="h-7 w-7" />
+          <UploadCloud className="h-6 w-6 sm:h-7 sm:w-7" />
         )}
       </div>
 
       {disabled ? (
         <>
-          <h3 className="text-base font-semibold text-white mb-1">
+          <h3 className="text-[15px] sm:text-base font-semibold text-[#F4F1FA] mb-1.5">
             Hubungkan Perangkat untuk Mulai Transfer
           </h3>
-          <p className="text-xs text-[#9295AA] max-w-md mx-auto">
-            Klik di sini untuk membuat kode pairing atau memindai QR Code dari
+          <p className="text-xs text-[#A7A3B9] max-w-md mx-auto leading-relaxed">
+            Ketuk di sini untuk membuat kode pairing atau memindai QR Code dari
             perangkat lain.
           </p>
         </>
       ) : (
         <>
-          <h3 className="text-base font-semibold text-white mb-1">
-            Drag & drop file ke sini, atau{" "}
-            <span className="text-[#A78BFA] underline">pilih file</span>
+          <h3 className="text-[15px] sm:text-base font-semibold text-[#F4F1FA] mb-1.5">
+            Seret & lepas file ke sini, atau{" "}
+            <span className="text-[#E8D5B0] underline decoration-[#E8D5B0]/50 underline-offset-4">
+              pilih file
+            </span>
           </h3>
-          <p className="text-xs text-[#9295AA]">
-            Mendukung banyak file sekaligus (foto, video, PDF, ZIP, dokumen)
-            tanpa batas ukuran cloud.
+          <p className="text-xs text-[#A7A3B9] max-w-md mx-auto leading-relaxed">
+            Mendukung banyak file sekaligus (foto, video 4K, PDF, ZIP) tanpa
+            batas ukuran cloud.
           </p>
         </>
       )}

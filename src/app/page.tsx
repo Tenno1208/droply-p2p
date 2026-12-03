@@ -34,6 +34,7 @@ import { useFileTransfer } from "@/hooks/useFileTransfer";
 import { useNearbyDevices } from "@/hooks/useNearbyDevices";
 import { Sidebar, NavTab } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
+import { MobileNav } from "@/components/layout/MobileNav";
 import { HeroSection } from "@/components/dashboard/HeroSection";
 import { NearbyRadar } from "@/components/dashboard/NearbyRadar";
 import { DeviceCard } from "@/components/dashboard/DeviceCard";
@@ -313,9 +314,9 @@ export default function DroplyP2PPage() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#080912] flex items-center justify-center">
-        <div className="flex items-center gap-3 text-sm text-[#9295AA]">
-          <Zap className="h-5 w-5 text-[#8B5CF6] animate-pulse" />
+      <div className="min-h-screen bg-[#07070C] flex items-center justify-center px-4">
+        <div className="flex items-center gap-3 text-sm text-[#A7A3B9]">
+          <Zap className="h-5 w-5 text-[#E8D5B0] animate-pulse" />
           <span>Menyiapkan jalur P2P Droply...</span>
         </div>
       </div>
@@ -324,18 +325,19 @@ export default function DroplyP2PPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-[#080912] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-[#07070C] flex items-center justify-center p-4">
         <div className="max-w-md w-full glass-panel rounded-3xl p-8 text-center space-y-5">
-          <div className="mx-auto h-12 w-12 rounded-2xl bg-gradient-to-br from-[#8B5CF6] to-[#6366F1] flex items-center justify-center">
-            <Zap className="h-6 w-6 text-white" />
+          <div className="mx-auto h-12 w-12 rounded-2xl btn-champagne flex items-center justify-center">
+            <Zap className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold text-white">Droply P2P</h1>
-          <p className="text-sm text-[#9295AA]">
+          <h1 className="font-editorial text-3xl text-[#F4F1FA]">Droply P2P</h1>
+          <p className="text-sm text-[#A7A3B9]">
             Masuk untuk memulai sesi signaling peer-to-peer antarperangkat Anda.
           </p>
           <button
+            type="button"
             onClick={() => void handleGoogleSignIn()}
-            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-sm font-semibold text-white cursor-pointer"
+            className="btn-champagne w-full py-3.5 rounded-full text-sm font-semibold cursor-pointer"
           >
             Continue with Google
           </button>
@@ -348,11 +350,37 @@ export default function DroplyP2PPage() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="min-h-screen bg-[#080912] text-[#F8FAFC]"
+      className="relative min-h-screen bg-[#07070C] text-[#F4F1FA] overflow-x-hidden"
     >
+      {/* Ambient Luxury Background */}
+      <div className="pointer-events-none fixed inset-0" aria-hidden="true">
+        <div
+          className="absolute -top-[28%] left-1/2 h-[70vh] w-[110vw] -translate-x-1/2"
+          style={{
+            background:
+              "radial-gradient(50% 50% at 50% 50%, rgba(232,213,176,0.08) 0%, transparent 72%)",
+          }}
+        />
+        <div
+          className="absolute top-[12%] right-[-12%] h-[520px] w-[520px] rounded-full blur-[150px]"
+          style={{ background: "rgba(139,92,246,0.12)" }}
+        />
+        <div
+          className="absolute bottom-[-12%] left-[-10%] h-[460px] w-[460px] rounded-full blur-[150px]"
+          style={{ background: "rgba(125,211,252,0.06)" }}
+        />
+        <div
+          className="absolute inset-0 opacity-[0.045] mix-blend-overlay"
+          style={{
+            backgroundImage:
+              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+          }}
+        />
+      </div>
+
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -360,54 +388,70 @@ export default function DroplyP2PPage() {
         connectionState={connectionState}
         onSignOut={() => void signOut(auth)}
         onUpgradeGoogle={() => void handleGoogleSignIn()}
+        onShowLanding={() => setShowLanding(true)}
       />
 
-      <div className="lg:pl-68 flex flex-col min-h-screen">
+      <div className="relative z-10 lg:pl-72 flex flex-col min-h-screen">
         <Header
           localDevice={localDevice}
           connectionState={connectionState}
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           onOpenPairingModal={() => setIsPairingOpen(true)}
+          onShowLanding={() => setShowLanding(true)}
         />
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6">
-          {/* Bar Navigasi Cepat untuk Kembali ke Halaman Awal / Info Web */}
-          <div className="flex items-center justify-end">
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 pt-5 sm:pt-8 pb-28 lg:pb-12 space-y-5 sm:space-y-6">
+          {/* Mobile Compact Device & Landing Strip */}
+          <div className="flex sm:hidden items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("settings")}
+              className="flex items-center gap-2 min-w-0 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-[11px] text-[#A7A3B9]"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-[#E8D5B0] shrink-0" />
+              <span className="truncate font-medium text-[#F4F1FA]">
+                {localDevice?.name || "Mendeteksi..."}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => setShowLanding(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] font-medium text-[#9295AA] hover:text-white transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-[11px] font-medium text-[#A7A3B9] shrink-0 cursor-pointer"
             >
-              <Sparkles className="h-3 w-3 text-[#A78BFA]" />
-              <span>Halaman Awal & Info Web</span>
+              <Sparkles className="h-3 w-3 text-[#E8D5B0]" />
+              <span>Info Web</span>
             </button>
           </div>
 
           {/* Banner jika ada file/teks masuk dari menu Share HP */}
-          {(pendingSharedFiles.length > 0 || pendingSharedText) && !isConnected && (
-            <div className="glass-panel rounded-2xl p-4 border border-[#8B5CF6]/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <Share2 className="h-5 w-5 text-[#A78BFA] shrink-0" />
-                <div className="text-xs">
-                  <p className="font-semibold text-white">
-                    {pendingSharedFiles.length > 0
-                      ? `${pendingSharedFiles.length} file dari menu Share siap dikirim`
-                      : "Teks/link dari menu Share siap dikirim"}
-                  </p>
-                  <p className="text-[#9295AA]">
-                    Hubungkan perangkat tujuan untuk langsung mengirim otomatis.
-                  </p>
+          {(pendingSharedFiles.length > 0 || pendingSharedText) &&
+            !isConnected && (
+              <div className="glass-panel rounded-2xl p-4 border border-[#E8D5B0]/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <Share2 className="h-5 w-5 text-[#E8D5B0] shrink-0" />
+                  <div className="text-xs">
+                    <p className="font-semibold text-white">
+                      {pendingSharedFiles.length > 0
+                        ? `${pendingSharedFiles.length} file dari menu Share siap dikirim`
+                        : "Teks/link dari menu Share siap dikirim"}
+                    </p>
+                    <p className="text-[#A7A3B9]">
+                      Hubungkan perangkat tujuan untuk langsung mengirim
+                      otomatis.
+                    </p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsPairingOpen(true)}
+                  className="btn-champagne w-full sm:w-auto px-4 py-2 rounded-full text-xs font-semibold cursor-pointer"
+                >
+                  Pair Sekarang
+                </button>
               </div>
-              <button
-                onClick={() => setIsPairingOpen(true)}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-xs font-semibold text-white cursor-pointer"
-              >
-                Pair Sekarang
-              </button>
-            </div>
-          )}
+            )}
 
           {(activeTab === "home" || activeTab === "transfer") && (
             <>
@@ -442,19 +486,19 @@ export default function DroplyP2PPage() {
                 onDisconnect={() => void handleDisconnect()}
               />
 
-              <section className="glass-panel rounded-3xl p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+              <section className="glass-panel rounded-[26px] sm:rounded-3xl p-5 sm:p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-bold text-white">
+                    <h3 className="text-[15px] sm:text-base font-bold text-[#F4F1FA]">
                       Send & Receive Files
                     </h3>
-                    <p className="text-xs text-[#9295AA]">
+                    <p className="text-xs text-[#A7A3B9]">
                       Transfer biner langsung 100% lossless via WebRTC
                       DataChannel
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {/* Input tersembunyi untuk pilih folder utuh & auto-ZIP */}
                     <input
                       ref={folderInputRef}
@@ -479,14 +523,15 @@ export default function DroplyP2PPage() {
                         }
                         folderInputRef.current?.click();
                       }}
-                      className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white flex items-center gap-1.5 transition cursor-pointer"
+                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-medium text-[#F4F1FA] flex items-center justify-center gap-2 transition cursor-pointer"
                     >
-                      <FolderArchive className="h-3.5 w-3.5 text-[#A78BFA]" />
+                      <FolderArchive className="h-3.5 w-3.5 text-[#E8D5B0]" />
                       <span>Kirim Folder (Auto-ZIP)</span>
                     </button>
 
                     {isConnected && (
-                      <span className="text-xs font-medium text-emerald-400">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         Siap kirim & terima
                       </span>
                     )}
@@ -522,7 +567,7 @@ export default function DroplyP2PPage() {
           )}
 
           {activeTab === "devices" && (
-            <div className="space-y-6">
+            <div className="space-y-5 sm:space-y-6">
               <NearbyRadar
                 peers={nearbyPeers}
                 incomingInvite={incomingInvite}
@@ -549,20 +594,44 @@ export default function DroplyP2PPage() {
           )}
 
           {activeTab === "settings" && (
-            <div className="glass-panel rounded-3xl p-6 space-y-6 max-w-2xl">
-              <div className="flex items-center gap-3">
-                <Sliders className="h-5 w-5 text-[#A78BFA]" />
-                <h2 className="text-lg font-bold text-white">
-                  Device & Transfer Settings
-                </h2>
+            <section className="glass-panel rounded-[26px] sm:rounded-3xl p-5 sm:p-7 space-y-6 max-w-2xl">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-2xl bg-[#E8D5B0]/12 border border-[#E8D5B0]/30 flex items-center justify-center">
+                    <Sliders className="h-5 w-5 text-[#E8D5B0]" />
+                  </div>
+                  <div>
+                    <h2 className="font-editorial text-2xl text-[#F4F1FA] leading-none">
+                      Device & Preferences
+                    </h2>
+                    <p className="text-xs text-[#A7A3B9] mt-1">
+                      Atur identitas perangkat dan perilaku transfer otomatis
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-5">
+                {/* Live Identity Preview */}
+                <div className="glass-subcard rounded-2xl p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E8D5B0]">
+                      Tampilan di Radar Terdekat
+                    </p>
+                    <p className="text-sm font-semibold text-white truncate mt-0.5">
+                      {localDevice?.name || `${deviceAvatar} Droply Device`}
+                    </p>
+                  </div>
+                  <span className="text-xs px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[#A7A3B9] shrink-0">
+                    {localDevice?.os || "Device"}
+                  </span>
+                </div>
+
                 <div>
-                  <label className="block text-xs font-medium text-[#9295AA] mb-2">
+                  <label className="block text-xs font-medium text-[#A7A3B9] mb-2.5">
                     Pilih Avatar Perangkat
                   </label>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-6 sm:flex sm:flex-wrap gap-2">
                     {AVATAR_PRESETS.map((emoji) => (
                       <button
                         key={emoji}
@@ -570,10 +639,10 @@ export default function DroplyP2PPage() {
                         onClick={() =>
                           handleUpdateProfile(customDeviceName, emoji)
                         }
-                        className={`h-10 w-10 rounded-xl text-lg flex items-center justify-center border transition cursor-pointer ${
+                        className={`h-11 sm:w-11 rounded-xl text-lg flex items-center justify-center border transition cursor-pointer ${
                           deviceAvatar === emoji
-                            ? "bg-[#8B5CF6]/20 border-[#8B5CF6]"
-                            : "bg-[#080912] border-white/10 hover:border-white/25"
+                            ? "bg-[#E8D5B0]/20 border-[#E8D5B0]/60 shadow-[0_0_20px_-6px_rgba(232,213,176,0.4)]"
+                            : "bg-[#080912]/70 border-white/10 hover:border-white/25"
                         }`}
                       >
                         {emoji}
@@ -583,7 +652,7 @@ export default function DroplyP2PPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#9295AA] mb-2">
+                  <label className="block text-xs font-medium text-[#A7A3B9] mb-2">
                     Custom Nickname Perangkat Ini (Tersimpan Otomatis)
                   </label>
                   <input
@@ -593,70 +662,119 @@ export default function DroplyP2PPage() {
                       handleUpdateProfile(e.target.value, deviceAvatar)
                     }
                     placeholder="Contoh: Laptop Utama / Samsung A55"
-                    className="w-full px-4 py-3 rounded-2xl bg-[#080912] border border-white/10 text-sm text-white focus:border-[#8B5CF6] focus:outline-none"
+                    className="w-full px-4 py-3 rounded-2xl bg-[#080912]/80 border border-white/10 text-sm text-white placeholder:text-[#A7A3B9]/50 focus:border-[#E8D5B0]/60 focus:outline-none transition"
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-2xl bg-[#080912]/70 border border-white/[0.06]">
-                  <div>
-                    <p className="text-sm font-medium text-white">
+                <div className="flex items-center justify-between gap-4 p-4 rounded-2xl glass-subcard">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[#F4F1FA]">
                       Auto-download file masuk
                     </p>
-                    <p className="text-xs text-[#9295AA]">
+                    <p className="text-xs text-[#A7A3B9] mt-0.5">
                       Simpan file otomatis setelah semua chunk selesai diterima
                     </p>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={autoDownload}
-                    onChange={(e) => setAutoDownload(e.target.checked)}
-                    className="h-4 w-4 accent-[#8B5CF6]"
-                  />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoDownload}
+                    onClick={() => setAutoDownload((prev) => !prev)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                      autoDownload
+                        ? "bg-[#E8D5B0] border-[#E8D5B0]"
+                        : "bg-white/[0.08] border-white/[0.15]"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
+                        autoDownload
+                          ? "translate-x-6 bg-[#17121F]"
+                          : "translate-x-1 bg-[#A7A3B9]"
+                      }`}
+                    />
+                  </button>
                 </div>
               </div>
-            </div>
+            </section>
           )}
 
           {activeTab === "profile" && (
-            <div className="glass-panel rounded-3xl p-6 space-y-5 max-w-2xl">
+            <section className="glass-panel rounded-[26px] sm:rounded-3xl p-5 sm:p-7 space-y-5 max-w-2xl">
               <div className="flex items-center gap-3">
-                <UserCircle2 className="h-5 w-5 text-[#A78BFA]" />
-                <h2 className="text-lg font-bold text-white">
-                  Session & Security Profile
-                </h2>
+                <div className="h-10 w-10 rounded-2xl bg-[#E8D5B0]/12 border border-[#E8D5B0]/30 flex items-center justify-center">
+                  <UserCircle2 className="h-5 w-5 text-[#E8D5B0]" />
+                </div>
+                <div>
+                  <h2 className="font-editorial text-2xl text-[#F4F1FA] leading-none">
+                    Session & Security Profile
+                  </h2>
+                  <p className="text-xs text-[#A7A3B9] mt-1">
+                    Detail sesi aktif dan status keamanan WebRTC
+                  </p>
+                </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#080912]/70 border border-white/[0.06] space-y-2 text-xs">
-                <p className="text-[#9295AA]">
+              <div className="p-4 rounded-2xl glass-subcard space-y-2.5 text-xs">
+                <p className="text-[#A7A3B9] break-all">
                   UID Sesi:{" "}
-                  <span className="font-mono text-white">{user.uid}</span>
+                  <span className="font-mono text-[#F4F1FA]">{user.uid}</span>
                 </p>
-                <p className="text-[#9295AA]">
+                <p className="text-[#A7A3B9]">
                   Status Akun:{" "}
-                  <span className="text-white font-medium">
+                  <span className="text-[#F4F1FA] font-medium">
                     {user.isAnonymous
                       ? "Anonymous P2P Session"
                       : user.email}
                   </span>
                 </p>
-                <p className="text-[#9295AA] flex items-center gap-1.5 pt-1">
-                  <Shield className="h-3.5 w-3.5 text-emerald-400" />
-                  Zero-Knowledge Storage: Tidak ada file yang diunggah ke cloud.
+                <p className="text-[#A7A3B9] flex items-center gap-1.5 pt-1">
+                  <Shield className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                  <span>
+                    Zero-Knowledge Storage: Tidak ada file yang diunggah ke
+                    cloud.
+                  </span>
                 </p>
               </div>
 
-              {user.isAnonymous && (
+              <div className="flex flex-col sm:flex-row gap-3">
+                {user.isAnonymous ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleGoogleSignIn()}
+                    className="btn-champagne px-5 py-3 rounded-full text-xs font-semibold cursor-pointer"
+                  >
+                    Link Google Account
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void signOut(auth)}
+                    className="px-5 py-3 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-semibold text-rose-300 transition cursor-pointer"
+                  >
+                    Sign Out
+                  </button>
+                )}
+
                 <button
-                  onClick={() => void handleGoogleSignIn()}
-                  className="px-5 py-3 rounded-2xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-xs font-semibold text-white cursor-pointer"
+                  type="button"
+                  onClick={() => setShowLanding(true)}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-medium text-[#F4F1FA] transition cursor-pointer"
                 >
-                  Link Google Account
+                  <Sparkles className="h-3.5 w-3.5 text-[#E8D5B0]" />
+                  <span>Buka Halaman Awal</span>
                 </button>
-              )}
-            </div>
+              </div>
+            </section>
           )}
         </main>
       </div>
+
+      <MobileNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        connectionState={connectionState}
+      />
 
       <PairingModal
         isOpen={isPairingOpen}
@@ -674,10 +792,10 @@ export default function DroplyP2PPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl glass-panel border border-[#8B5CF6]/40 shadow-xl text-xs font-medium text-white"
+            className="fixed bottom-24 lg:bottom-6 right-4 left-4 sm:left-auto sm:right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl glass-panel border border-[#E8D5B0]/40 shadow-2xl text-xs font-medium text-white"
           >
             <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-            <span>{notification}</span>
+            <span className="truncate">{notification}</span>
           </motion.div>
         )}
       </AnimatePresence>
