@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   useEffect,
   useId,
@@ -25,6 +26,21 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
+
+const WelcomeIntro3D = dynamic(
+  () => import("./WelcomeIntro3D").then((mod) => mod.WelcomeIntro3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-50 bg-[#05050A]" aria-hidden="true" />
+    ),
+  }
+);
+
+const HeroOrb3D = dynamic(
+  () => import("./HeroOrb3D").then((mod) => mod.HeroOrb3D),
+  { ssr: false }
+);
 
 /* =============================================================================
    TIPOGRAFI
@@ -253,47 +269,9 @@ function TransferStage({ reduceMotion }: { reduceMotion: boolean }) {
           />
         ))}
 
-        {/* Tetesan iridescent */}
-        <div className="absolute left-1/2 top-1/2 h-[36%] w-[36%] -translate-x-1/2 -translate-y-1/2">
-          <div className="dl-breathe absolute inset-0">
-            <div
-              className="absolute -inset-[45%] rounded-full blur-3xl"
-              style={{
-                background:
-                  "radial-gradient(circle, rgba(139,92,246,0.42) 0%, rgba(125,211,252,0.12) 45%, transparent 70%)",
-              }}
-            />
-            <div
-              className="absolute inset-0 rounded-full overflow-hidden"
-              style={{
-                boxShadow:
-                  "0 30px 80px -20px rgba(139,92,246,0.55), inset 0 0 0 1px rgba(255,255,255,0.18)",
-              }}
-            >
-              <div
-                className="dl-spin absolute -inset-1/4"
-                style={{
-                  background:
-                    "conic-gradient(from 0deg, #8B5CF6, #7DD3FC, #E8D5B0, #F0ABFC, #6366F1, #8B5CF6)",
-                  filter: "blur(16px)",
-                }}
-              />
-              <div
-                className="absolute inset-0 rounded-full"
-                style={{
-                  background:
-                    "radial-gradient(circle at 32% 26%, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.18) 16%, transparent 38%)",
-                }}
-              />
-              <div
-                className="absolute inset-0 rounded-full"
-                style={{
-                  background:
-                    "radial-gradient(circle at 50% 118%, rgba(7,7,12,0.6) 0%, transparent 58%)",
-                }}
-              />
-            </div>
-          </div>
+        {/* Tetesan iridescent 3D (Three.js) */}
+        <div className="pointer-events-none absolute inset-0">
+          <HeroOrb3D reduceMotion={reduceMotion} pulseKey={index} />
         </div>
 
         {/* Lintasan data */}
@@ -423,14 +401,6 @@ export function WelcomeLanding({
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(
-      () => setShowIntro(false),
-      reduceMotion ? 0 : 1650
-    );
-    return () => window.clearTimeout(timer);
-  }, [reduceMotion]);
-
-  useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -463,88 +433,16 @@ export function WelcomeLanding({
       `}</style>
 
       {/* ===================================================================
-          INTRO: setetes jatuh, riak menyebar, tirai terangkat
+          INTRO 3D (Three.js): tetesan jatuh, riak 3D menyebar, tirai terangkat
       =================================================================== */}
       <AnimatePresence>
         {showIntro && (
-          <motion.div
-            key="droply-intro"
-            initial={{ opacity: 1 }}
-            exit={{
-              y: "-100%",
-              transition: { duration: 0.85, ease: [0.76, 0, 0.24, 1] },
-            }}
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#05050A] px-6"
-          >
-            <div
-              className="pointer-events-none absolute h-[420px] w-[420px] rounded-full blur-[120px]"
-              style={{
-                background:
-                  "radial-gradient(circle, rgba(139,92,246,0.28), rgba(232,213,176,0.08) 55%, transparent 70%)",
-              }}
-            />
-
-            <div className="relative flex h-28 w-28 items-center justify-center">
-              {[0, 1, 2].map((i) => (
-                <motion.span
-                  key={i}
-                  className="absolute h-10 w-10 rounded-full border border-[#E8D5B0]/50"
-                  initial={{ scale: 0.2, opacity: 0 }}
-                  animate={{ scale: 3.4, opacity: [0, 0.8, 0] }}
-                  transition={{
-                    delay: 0.5 + i * 0.16,
-                    duration: 1.15,
-                    ease: "easeOut",
-                  }}
-                />
-              ))}
-              <motion.div
-                initial={{ y: -80, opacity: 0, scaleY: 1.2 }}
-                animate={{ y: 0, opacity: 1, scaleY: 1 }}
-                transition={{ duration: 0.55, ease: [0.55, 0, 0.9, 0.5] }}
-              >
-                <DropMark className="h-12 w-12 drop-shadow-[0_0_24px_rgba(185,164,248,0.6)]" />
-              </motion.div>
-            </div>
-
-            <motion.h2
-              initial={{ opacity: 0, letterSpacing: "0.12em" }}
-              animate={{ opacity: 1, letterSpacing: "-0.01em" }}
-              transition={{ delay: 0.6, duration: 0.9, ease: EASE }}
-              style={{ ...serif, ...pearlText }}
-              className="mt-4 text-5xl"
-            >
-              Droply
-            </motion.h2>
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.8, duration: 0.6 }}
-              className="mt-2 text-sm text-[#A7A3B9]"
-            >
-              Transfer langsung antarperangkat
-            </motion.p>
-
-            <div className="mt-7 h-px w-40 overflow-hidden bg-white/[0.08]">
-              <motion.div
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{ duration: 1.45, ease: EASE }}
-                className="h-full w-full origin-left"
-                style={{
-                  background: "linear-gradient(90deg, #E8D5B0, #B9A4F8)",
-                }}
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowIntro(false)}
-              className={`absolute bottom-8 rounded-full px-3 py-1.5 text-xs text-[#7D7990] transition hover:text-white cursor-pointer ${focusRing}`}
-            >
-              Lewati intro
-            </button>
-          </motion.div>
+          <WelcomeIntro3D
+            key="droply-intro-3d"
+            reduceMotion={reduceMotion}
+            onSkip={() => setShowIntro(false)}
+            onComplete={() => setShowIntro(false)}
+          />
         )}
       </AnimatePresence>
 
